@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TikTok Sandık Radarı PRO</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- JSZip & FileSaver (Projeyi İndirmek İçin) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <!-- HTML5 QR Code Scanner -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-black text-yellow-50">
+    <!-- Header -->
+    <header class="glass border-b border-yellow-500/20 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row items-center justify-between h-auto sm:h-20 py-4 sm:py-0">
+                <div class="flex items-center space-x-4 mb-4 sm:mb-0 w-full sm:w-auto justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-12 h-12 bg-gradient-to-br from-yellow-400 to-amber-600 rounded-xl flex items-center justify-center shadow-[0_0_15px_rgba(250,204,21,0.5)]">
+                            <i data-lucide="radar" class="w-7 h-7 text-black"></i>
+                        </div>
+                        <h1 class="text-2xl font-bold text-white tracking-wide">Sandık Radarı <span class="text-xs bg-yellow-500 text-black px-1.5 py-0.5 rounded font-bold align-top ml-1">PRO</span></h1>
+                    </div>
+                </div>
+                
+                <div class="flex flex-col sm:flex-row items-center space-y-3 sm:space-y-0 sm:space-x-4 w-full sm:w-auto">
+                    <!-- Tab Navigation -->
+                    <nav class="flex space-x-1 bg-white/5 p-1.5 rounded-xl border border-white/10 w-full sm:w-auto justify-center flex-wrap gap-y-1 sm:gap-y-0">
+                        <button id="tab-radar" class="tab-btn active px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">
+                            <i data-lucide="box" class="w-4 h-4 inline-block mr-1"></i> Radar
+                        </button>
+                        <button id="tab-calc" class="tab-btn px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-gray-400 hover:text-yellow-200">
+                            <i data-lucide="calculator" class="w-4 h-4 inline-block mr-1"></i> Gelir
+                        </button>
+                        <button id="tab-ai" class="tab-btn px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-gray-400 hover:text-yellow-200">
+                            <i data-lucide="brain" class="w-4 h-4 inline-block mr-1"></i> AI
+                        </button>
+                        <button id="tab-tools" class="tab-btn px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-gray-400 hover:text-yellow-200">
+                            <i data-lucide="wrench" class="w-4 h-4 inline-block mr-1"></i> Araçlar
+                        </button>
+                        <button id="tab-accounts" class="tab-btn px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-gray-400 hover:text-yellow-200">
+                            <i data-lucide="users" class="w-4 h-4 inline-block mr-1"></i> Hesaplar
+                        </button>
+                        <button id="tab-agencies" class="tab-btn px-3 py-2 rounded-lg text-sm font-semibold transition-all duration-200 text-gray-400 hover:text-yellow-200">
+                            <i data-lucide="building-2" class="w-4 h-4 inline-block mr-1"></i> Ajanslar
+                        </button>
+                    </nav>
+
+                    <!-- Download Project Button -->
+                    <button id="btnDownloadProject" class="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-300 hover:to-amber-400 text-black font-bold rounded-xl transition-all flex items-center justify-center shadow-[0_0_10px_rgba(250,204,21,0.3)]">
+                        <i data-lucide="download-cloud" class="w-5 h-5 mr-2"></i> Sistemi İndir
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- ========================================== -->
+        <!-- VIEW 1: SANDIK RADARI (GERÇEK VERİ) -->
+        <!-- ========================================== -->
+        <div id="view-radar" class="view-section active">
+            
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Sol Panel: Bağlantı ve Takip Listesi -->
+                <div class="lg:col-span-4 space-y-6">
+                    <!-- Sunucu Bağlantısı -->
+                    <div class="glass rounded-2xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold text-yellow-100">Sistem Bağlantısı</h3>
+                            <div id="wsStatusBadge" class="flex items-center space-x-2 px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400">
+                                <div class="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.8)]"></div>
+                                <span class="text-xs font-bold" id="wsStatusText">Koptu</span>
+                            </div>
+                        </div>
+                        <input type="text" id="wsUrl" value="ws://localhost:3000" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none font-mono text-sm mb-4 transition-colors">
+                        <button id="btnConnectWs" class="w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold py-3 rounded-xl transition-all shadow-[0_0_15px_rgba(250,204,21,0.2)]">Arka Plana Bağlan</button>
+                        <button id="btnDisconnectWs" class="w-full bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 font-bold py-3 rounded-xl transition-all hidden">Bağlantıyı Kes</button>
+                    </div>
+
+                    <!-- Radar Takip Listesi -->
+                    <div class="glass rounded-2xl p-6 flex flex-col h-[480px]">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="text-lg font-semibold text-yellow-100">Hedef Yayıncılar</h3>
+                            <span class="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded border border-yellow-500/30">Oto-Kayıt Açık</span>
+                        </div>
+                        <p class="text-xs text-yellow-50/50 mb-4">Kullanıcı adı, virgüllü liste, TikTok linki içeren txt dosyası yükleyin veya QR okutun.</p>
+                        
+                        <div class="flex space-x-2 mb-5">
+                            <div class="relative flex-1">
+                                <i data-lucide="at-sign" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-yellow-500/50"></i>
+                                <input type="text" id="addUsername" placeholder="@kullanici, link..." class="w-full bg-black/50 border border-yellow-500/30 rounded-xl pl-9 pr-12 py-2.5 text-yellow-100 outline-none focus:border-yellow-400 text-sm transition-colors">
+                                <!-- QR Butonu - DAHA GÖRÜNÜR -->
+                                <button id="btnScanQrRadar" class="absolute right-2 top-1/2 -translate-y-1/2 z-30 bg-yellow-500/20 hover:bg-yellow-500/40 text-yellow-400 hover:text-yellow-300 transition-all p-2 rounded-lg border border-yellow-500/50 shadow-[0_0_10px_rgba(250,204,21,0.3)] hover:shadow-[0_0_15px_rgba(250,204,21,0.5)]" title="QR Kod Tara" type="button">
+                                    <i data-lucide="qr-code" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                            <button id="btnAddUser" class="bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-400 px-4 rounded-xl font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled>Ekle</button>
+                            
+                            <!-- TXT Upload Button -->
+                            <input type="file" id="fileTxtUpload" accept=".txt" class="hidden">
+                            <button id="btnUploadTxt" title="TXT Dosyasından Oku" class="bg-white/5 hover:bg-white/10 border border-white/10 text-white px-3 rounded-xl transition-all flex items-center justify-center">
+                                <i data-lucide="folder-open" class="w-5 h-5 text-yellow-400"></i>
+                            </button>
+                        </div>
+
+                        <div id="trackedUsers" class="flex-1 overflow-y-auto scrollbar-custom space-y-2 pr-2">
+                            <div class="text-center text-yellow-50/30 text-sm py-8 border border-dashed border-white/10 rounded-xl" id="emptyUsersText">
+                                Hedef listesi boş. Eklediğiniz hedefler kalıcı olarak kaydedilir.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sağ Panel: Bulunan Sandıklar (Canlı Akış) -->
+                <div class="lg:col-span-8 glass rounded-2xl p-6 flex flex-col h-[710px] relative overflow-hidden">
+                    
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 pb-4 border-b border-white/5">
+                        <div>
+                            <h2 class="text-2xl font-bold text-white flex items-center">
+                                <i data-lucide="radio" class="w-6 h-6 mr-3 text-yellow-400 animate-pulse"></i>
+                                Canlı Sandık Radarı
+                            </h2>
+                            <p class="text-xs text-yellow-50/50 mt-1 ml-9">Süresi biten sandıklar 3 dakika sonra otomatik temizlenir.</p>
+                        </div>
+                        
+                        <div class="flex flex-col sm:flex-row items-center gap-3 mt-4 sm:mt-0">
+                            <div class="relative">
+                                <select id="sortChests" class="appearance-none bg-black/80 border border-yellow-500/30 rounded-xl pl-4 pr-10 py-2 text-yellow-100 text-sm focus:border-yellow-400 outline-none cursor-pointer transition-colors">
+                                    <option value="timeAsc">⏳ Sona Yaklaşanlar</option>
+                                    <option value="coinsDesc">💰 En Çok Jeton</option>
+                                    <option value="expiredFirst">⏰ Süresi Bitenler (Kalan)</option>
+                                </select>
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-yellow-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            </div>
+                            <div class="bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 px-5 py-2 rounded-xl text-sm font-bold flex items-center shadow-[0_0_10px_rgba(250,204,21,0.1)]">
+                                <i data-lucide="target" class="w-4 h-4 mr-2"></i>
+                                Toplam: <span id="totalChestsFound" class="font-black text-xl ml-2">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="radarPulse" class="absolute inset-0 flex items-center justify-center pointer-events-none opacity-30 hidden z-0">
+                        <div class="w-72 h-72 rounded-full border-2 border-yellow-500/50 animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite]"></div>
+                        <div class="absolute w-40 h-40 rounded-full border-2 border-amber-400/80 animate-[ping_2s_cubic-bezier(0,0,0.2,1)_infinite] animation-delay-500"></div>
+                    </div>
+
+                    <div id="chestsList" class="flex-1 overflow-y-auto scrollbar-custom space-y-4 pr-2 z-10 relative">
+                        <div class="flex flex-col items-center justify-center h-full text-yellow-50/30" id="emptyChestsText">
+                            <div class="relative mb-6">
+                                <i data-lucide="radar" class="w-20 h-20 opacity-50 text-yellow-500"></i>
+                                <div class="absolute inset-0 bg-yellow-500/20 blur-xl rounded-full"></div>
+                            </div>
+                            <p class="text-lg font-medium text-yellow-100/50">Sistem pusuda bekliyor...</p>
+                            <p class="text-sm mt-2 opacity-50">Kalıcı hedeflerinizi tarıyor. Sandık düştüğü an burada belirecek.</p>
+                        </div>
+                        <!-- Sandıklar Buraya Düşecek -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 2: GELİR VE KESİNTİ HESAPLAYICI -->
+        <!-- ========================================== -->
+        <div id="view-calc" class="view-section hidden">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 border-b border-white/5 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center"><i data-lucide="calculator" class="w-6 h-6 mr-3 text-yellow-400"></i> Gelir Hesaplayıcı</h2>
+                    <p class="text-xs text-yellow-50/50 mt-1 ml-9">TikTok ve ajans kesintilerini hesaplayın.</p>
+                </div>
+                <span class="mt-4 sm:mt-0 text-xs bg-green-500/10 text-green-400 border border-green-500/20 px-3 py-1.5 rounded-full flex items-center"><i data-lucide="shield-check" class="w-4 h-4 mr-1"></i> Çevrimdışı (KVKK Uyumlu)</span>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-4 glass rounded-2xl p-6 h-fit">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-5">Değerleri Girin</h3>
+                    <div class="space-y-5">
+                        <div>
+                            <label class="block text-yellow-50/60 text-sm font-medium mb-1.5">Toplam Toplanan Jeton</label>
+                            <div class="relative">
+                                <i data-lucide="coins" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-yellow-500/50"></i>
+                                <input type="number" id="calcCoins" value="100000" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl pl-10 pr-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none transition-colors">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-yellow-50/60 text-sm font-medium mb-1.5">Jeton Başı ($)</label>
+                            <div class="relative">
+                                <i data-lucide="dollar-sign" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-yellow-500/50"></i>
+                                <input type="number" step="0.001" id="calcCoinValue" value="0.01" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl pl-10 pr-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none transition-colors">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-yellow-50/60 text-sm font-medium mb-1.5">Dolar/TL Kuru (₺)</label>
+                            <input type="number" step="0.1" id="calcUsdRate" value="34.50" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none transition-colors">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 pt-2 border-t border-white/5">
+                            <div>
+                                <label class="block text-yellow-50/60 text-sm font-medium mb-1.5">TikTok Kesintisi %</label>
+                                <input type="number" id="calcTiktokCut" value="50" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-yellow-50/60 text-sm font-medium mb-1.5">Ajans Komisyonu %</label>
+                                <input type="number" id="calcAgencyCut" value="10" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-8 space-y-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="bg-black/40 border border-white/5 rounded-2xl p-6 border-t-4 border-t-red-500 relative overflow-hidden">
+                            <div class="absolute -right-4 -top-4 opacity-5"><i data-lucide="trending-up" class="w-24 h-24"></i></div>
+                            <p class="text-yellow-50/60 text-sm font-medium">Brüt Değer</p>
+                            <p class="text-3xl font-black text-white mt-2" id="resGrossUsd">$0</p>
+                            <p class="text-red-400 text-sm font-medium mt-1" id="resGrossTry">0 ₺</p>
+                        </div>
+                        <div class="bg-black/40 border border-white/5 rounded-2xl p-6 border-t-4 border-t-amber-500 relative overflow-hidden">
+                            <div class="absolute -right-4 -top-4 opacity-5"><i data-lucide="briefcase" class="w-24 h-24"></i></div>
+                            <p class="text-yellow-50/60 text-sm font-medium">Ajans Payı</p>
+                            <p class="text-3xl font-black text-amber-400 mt-2" id="resAgencyUsd">$0</p>
+                            <p class="text-amber-500/80 text-sm font-medium mt-1" id="resAgencyTry">0 ₺</p>
+                        </div>
+                        <div class="bg-black/40 border border-white/5 rounded-2xl p-6 border-t-4 border-t-yellow-400 relative overflow-hidden shadow-[0_0_20px_rgba(250,204,21,0.05)]">
+                            <div class="absolute -right-4 -top-4 opacity-5"><i data-lucide="wallet" class="w-24 h-24"></i></div>
+                            <p class="text-yellow-50/60 text-sm font-medium">Yayıncı Net Kazanç</p>
+                            <p class="text-3xl font-black text-yellow-400 mt-2" id="resNetUsd">$0</p>
+                            <p class="text-yellow-500/80 text-sm font-medium mt-1" id="resNetTry">0 ₺</p>
+                        </div>
+                    </div>
+                    
+                    <div class="glass rounded-2xl p-6 h-72">
+                        <h3 class="text-sm font-bold text-yellow-50/50 mb-4 uppercase tracking-wider">Pasta Dağılımı</h3>
+                        <div class="h-52 flex justify-center">
+                            <canvas id="revenuePieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 3: YAPAY ZEKA YAYIN ANALİZİ -->
+        <!-- ========================================== -->
+        <div id="view-ai" class="view-section hidden">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 border-b border-white/5 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center"><i data-lucide="sparkles" class="w-6 h-6 mr-3 text-yellow-400"></i> AI Canlı Yayın Analizi</h2>
+                    <p class="text-xs text-yellow-50/50 mt-1 ml-9">Yapay zeka ile sohbet duygu analizi yapın.</p>
+                </div>
+                <span class="mt-4 sm:mt-0 text-xs bg-purple-500/10 text-purple-400 border border-purple-500/20 px-3 py-1.5 rounded-full flex items-center"><i data-lucide="cloud" class="w-4 h-4 mr-1"></i> Bulut AI (Anonimleştirilmiş)</span>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass rounded-2xl p-6 flex flex-col h-[600px]">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2">Sohbet Geçmişi / Notlar</h3>
+                    <p class="text-sm text-yellow-50/50 mb-4">Yayının sohbet dökümünü veya notlarınızı buraya yapıştırın. Yapay zeka duygu durumunu analiz edecektir.</p>
+                    
+                    <textarea id="aiInput" class="flex-1 w-full bg-black/50 border border-yellow-500/30 rounded-xl p-4 text-yellow-100 focus:border-yellow-400 outline-none resize-none mb-4 scrollbar-custom" placeholder="Örn: 
+Kullanıcı1: Yayının harika devam et!
+Kullanıcı2: Sesin çok az geliyor."></textarea>
+                    
+                    <button id="btnAnalyze" class="w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold py-3.5 rounded-xl transition-all shadow-[0_0_15px_rgba(250,204,21,0.2)] flex justify-center items-center">
+                        <i data-lucide="bot" class="w-5 h-5 mr-2"></i>
+                        Yapay Zeka ile Analiz Et
+                    </button>
+                </div>
+                
+                <div class="glass rounded-2xl p-6 h-[600px] flex flex-col relative overflow-hidden">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-4">Analiz Raporu</h3>
+                    <div id="aiLoading" class="hidden absolute inset-0 bg-black/80 backdrop-blur-md z-10 flex flex-col items-center justify-center">
+                        <div class="loading-spinner w-12 h-12 border-4 border-yellow-500/20 border-t-yellow-400 mb-4"></div>
+                        <p class="text-yellow-400 font-bold animate-pulse tracking-wide">Yapay zeka verileri inceliyor...</p>
+                    </div>
+                    <div id="aiResult" class="flex-1 overflow-y-auto scrollbar-custom pr-2 text-yellow-50/80 whitespace-pre-wrap">
+                        <div class="flex flex-col items-center justify-center h-full opacity-30 text-center">
+                            <i data-lucide="cpu" class="w-20 h-20 mb-4 text-yellow-500"></i>
+                            <p class="text-lg">Henüz analiz yapılmadı.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 4: TIKTOK ARAÇ KUTUSU -->
+        <!-- ========================================== -->
+        <div id="view-tools" class="view-section hidden">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 border-b border-white/5 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center"><i data-lucide="wrench" class="w-6 h-6 mr-3 text-yellow-400"></i> TikTok Araç Kutusu</h2>
+                    <p class="text-xs text-yellow-50/50 mt-1 ml-9">Video indirme, hashtag bulma ve toplu etkileşim araçları.</p>
+                </div>
+                <span class="mt-4 sm:mt-0 text-xs bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1.5 rounded-full flex items-center"><i data-lucide="server" class="w-4 h-4 mr-1"></i> Yerel Sunucu & Bulut APi</span>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Araç 1: Filigransız Video İndirici -->
+                <div class="glass rounded-2xl p-6">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2 flex items-center"><i data-lucide="download" class="w-5 h-5 mr-2"></i> Filigransız Video İndirici</h3>
+                    <p class="text-sm text-yellow-50/50 mb-4">TikTok video linkini yapıştırın, filigransız (yazısız) halini mp4 olarak indirin.</p>
+                    <div class="flex space-x-2 mb-4">
+                        <input type="text" id="toolVideoUrl" placeholder="https://www.tiktok.com/@user/video/..." class="flex-1 bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none text-sm">
+                        <button id="btnFetchVideo" class="bg-yellow-500 hover:bg-yellow-400 text-black px-6 rounded-xl font-bold transition-all"><i data-lucide="search" class="w-5 h-5"></i></button>
+                    </div>
+                    <div id="videoResult" class="hidden flex flex-col items-center bg-black/40 rounded-xl p-4 border border-white/5"></div>
+                </div>
+
+                <!-- Araç 2: AI Viral Hashtag Jeneratörü -->
+                <div class="glass rounded-2xl p-6">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2 flex items-center"><i data-lucide="hash" class="w-5 h-5 mr-2"></i> AI Viral Hashtag Üretici</h3>
+                    <p class="text-sm text-yellow-50/50 mb-4">Videonuzun konusunu yazın, yapay zeka en çok etkileşim alacak etiketleri bulsun.</p>
+                    <div class="flex space-x-2 mb-4">
+                        <input type="text" id="toolHashtagTopic" placeholder="Örn: Komik kedi videoları, pubg mobile..." class="flex-1 bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none text-sm">
+                        <button id="btnGenerateHashtags" class="bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black px-6 rounded-xl font-bold transition-all"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+                    </div>
+                    <div id="hashtagResult" class="min-h-[60px] bg-black/40 rounded-xl p-4 border border-white/5 text-yellow-400 font-mono text-sm break-words hidden"></div>
+                </div>
+
+                <!-- Araç 3: Otomatik Etkileşim Paneli -->
+                <div class="glass rounded-2xl p-6 lg:col-span-2 border-t-4 border-t-red-500 relative overflow-hidden">
+                    <i data-lucide="bot" class="absolute -right-4 -bottom-4 w-32 h-32 text-red-500/10"></i>
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2 flex items-center"><i data-lucide="zap" class="w-5 h-5 mr-2 text-red-400"></i> Toplu Etkileşim Botu (Toplu İşlem)</h3>
+                    <p class="text-sm text-yellow-50/80 mb-4 leading-relaxed relative z-10">
+                        Aşağıdaki video linkini girdiğinizde, sisteminizde kayıtlı olan <strong>TÜM AKTİF HESAPLAR</strong> (<span id="activeAccountsCountLabel" class="text-white font-bold">0</span> hesap) sırayla bu linke giderek seçtiğiniz işlemi yapacaktır.
+                    </p>
+                    <div class="bg-red-500/10 border border-red-500/20 rounded-xl p-4 text-red-200 text-sm mb-4 relative z-10">
+                        <strong>Uyarı:</strong> İşlemler Node.js (Puppeteer Stealth) üzerinden yürütülecektir. Çok fazla hesaba aynı anda işlem yaptırmak IP ban riskini artırır.
+                    </div>
+                    
+                    <div class="flex space-x-2 mb-5 relative z-10">
+                        <div class="relative flex-1">
+                            <i data-lucide="link" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-red-400/50"></i>
+                            <input type="text" id="botTargetUrl" placeholder="İşlem yapılacak video linkini buraya yapıştırın..." class="w-full bg-black/50 border border-red-500/30 rounded-xl pl-9 pr-3 py-3 text-red-100 outline-none focus:border-red-400 text-sm transition-colors">
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-3 relative z-10">
+                        <button onclick="triggerBatchBotAction('like')" class="flex-1 min-w-[150px] bg-red-500/20 hover:bg-red-500/40 border border-red-500/50 text-red-200 py-3 rounded-xl text-sm flex items-center justify-center font-bold transition-all shadow-[0_0_10px_rgba(239,68,68,0.2)]"><i data-lucide="heart" class="w-4 h-4 mr-2"></i> Beğeni Spammer</button>
+                        <button onclick="triggerBatchBotAction('comment')" class="flex-1 min-w-[150px] bg-blue-500/20 hover:bg-blue-500/40 border border-blue-500/50 text-blue-200 py-3 rounded-xl text-sm flex items-center justify-center font-bold transition-all shadow-[0_0_10px_rgba(59,130,246,0.2)]"><i data-lucide="message-circle" class="w-4 h-4 mr-2"></i> Yorum Spammer</button>
+                        <button onclick="triggerBatchBotAction('share')" class="flex-1 min-w-[150px] bg-green-500/20 hover:bg-green-500/40 border border-green-500/50 text-green-200 py-3 rounded-xl text-sm flex items-center justify-center font-bold transition-all shadow-[0_0_10px_rgba(34,197,94,0.2)]"><i data-lucide="share-2" class="w-4 h-4 mr-2"></i> Oto Paylaşım</button>
+                        <button onclick="triggerBatchBotAction('favorite')" class="flex-1 min-w-[150px] bg-yellow-500/20 hover:bg-yellow-500/40 border border-yellow-500/50 text-yellow-200 py-3 rounded-xl text-sm flex items-center justify-center font-bold transition-all shadow-[0_0_10px_rgba(250,204,21,0.2)]"><i data-lucide="star" class="w-4 h-4 mr-2"></i> Favorilere Ekle</button>
+                    </div>
+                </div>
+
+                <!-- Araç 4: QR Kod Tarayıcı -->
+                <div class="glass rounded-2xl p-6 lg:col-span-2 border-t-4 border-t-green-500 relative overflow-hidden mt-0">
+                    <i data-lucide="qr-code" class="absolute -right-4 -bottom-4 w-32 h-32 text-green-500/10"></i>
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2 flex items-center relative z-10"><i data-lucide="scan" class="w-5 h-5 mr-2 text-green-400"></i> TikTok QR Kod Çözücü</h3>
+                    <p class="text-sm text-yellow-50/80 mb-4 leading-relaxed relative z-10">
+                        Bir yayıncının profilini, ajans davetiyesini veya videonun QR kodunu bilgisayarınızın/telefonunuzun kamerasıyla tarayarak linkini anında çözün.
+                    </p>
+                    
+                    <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-3 relative z-10">
+                        <button id="btnStartToolQr" class="bg-green-500/20 hover:bg-green-500/40 border border-green-500/50 text-green-200 font-bold py-3 px-6 rounded-xl transition-all shadow-[0_0_10px_rgba(34,197,94,0.2)] flex justify-center items-center whitespace-nowrap">
+                            <i data-lucide="camera" class="w-5 h-5 mr-2"></i> Kamerayı Aç
+                        </button>
+                        <div class="relative flex-1">
+                            <i data-lucide="link-2" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-green-400/50"></i>
+                            <input type="text" id="toolQrResult" placeholder="Taranan link veya kullanıcı adı buraya gelecek..." readonly class="w-full bg-black/50 border border-green-500/30 rounded-xl pl-9 pr-4 py-3 text-green-100 outline-none text-sm transition-colors">
+                        </div>
+                        <button id="btnCopyQrResult" class="bg-black/50 hover:bg-black/70 border border-yellow-500/30 text-yellow-400 font-bold py-3 px-4 rounded-xl transition-all flex items-center justify-center whitespace-nowrap">
+                            <i data-lucide="copy" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 5: HESAP YÖNETİMİ & OTO-OLUŞTURUCU -->
+        <!-- ========================================== -->
+        <div id="view-accounts" class="view-section hidden">
+            <!-- Aynı Kod (Kısaltılmamış) -->
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 border-b border-white/5 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center"><i data-lucide="users" class="w-6 h-6 mr-3 text-yellow-400"></i> TikTok Hesap Yöneticisi</h2>
+                    <p class="text-xs text-yellow-50/50 mt-1 ml-9">Bot hesaplarınızı güvenle yerel diskinizde depolayın.</p>
+                </div>
+                <span class="mt-4 sm:mt-0 text-xs bg-green-500/10 text-green-400 border border-green-500/20 px-3 py-1.5 rounded-full flex items-center"><i data-lucide="hard-drive" class="w-4 h-4 mr-1"></i> Yerel Depolama (KVKK Uyumlu)</span>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Hesap Oluşturma Paneli -->
+                <div class="lg:col-span-3 glass rounded-2xl p-6 h-fit">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2 flex items-center"><i data-lucide="user-plus" class="w-5 h-5 mr-2"></i> Otomatik Hesap Üretici</h3>
+                    <p class="text-xs text-yellow-50/50 mb-4">Sistem sessiz modda (headless) çalışarak TikTok'ta arka planda hesap oluşturur. Pencere görünmez, tüm işlemler log panelinden takip edilir.</p>
+                    
+                    <button onclick="triggerSingleBotAction('create_account', 'Oto-Hesap')" class="w-full bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold py-3.5 rounded-xl transition-all shadow-[0_0_15px_rgba(250,204,21,0.2)] flex justify-center items-center mb-3">
+                        <i data-lucide="cpu" class="w-5 h-5 mr-2"></i>
+                        Tek Hesap Oluştur
+                    </button>
+                    
+                    <!-- Toplu Hesap Oluşturma -->
+                    <div class="border-t border-white/5 pt-4 mt-4">
+                        <h4 class="text-sm font-semibold text-yellow-100 mb-2 flex items-center">
+                            <i data-lucide="users" class="w-4 h-4 mr-2"></i> 
+                            Toplu Hesap Oluştur
+                        </h4>
+                        <p class="text-xs text-yellow-50/50 mb-3">Sessiz modda arka planda çalışır, Chrome penceresi açılmaz.</p>
+                        
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            <button onclick="triggerBatchCreateAccounts(5)" class="bg-green-500/20 hover:bg-green-500/40 text-green-400 border border-green-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                                <i data-lucide="zap" class="w-3 h-3 inline mr-1"></i> 5 Adet
+                            </button>
+                            <button onclick="triggerBatchCreateAccounts(10)" class="bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 border border-blue-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                                <i data-lucide="zap" class="w-3 h-3 inline mr-1"></i> 10 Adet
+                            </button>
+                            <button onclick="triggerBatchCreateAccounts(25)" class="bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 border border-purple-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                                <i data-lucide="zap" class="w-3 h-3 inline mr-1"></i> 25 Adet
+                            </button>
+                            <button onclick="triggerBatchCreateAccounts(50)" class="bg-pink-500/20 hover:bg-pink-500/40 text-pink-400 border border-pink-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                                <i data-lucide="zap" class="w-3 h-3 inline mr-1"></i> 50 Adet
+                            </button>
+                        </div>
+                        
+                        <button onclick="triggerBatchCreateAccounts(100)" class="w-full bg-gradient-to-r from-yellow-500/20 to-amber-500/20 hover:from-yellow-500/40 hover:to-amber-500/40 text-yellow-400 border border-yellow-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                            <i data-lucide="rocket" class="w-4 h-4 inline mr-2"></i> 
+                            100 Adet (Uzun sürebilir)
+                        </button>
+                    </div>
+
+                    <div class="border-t border-white/5 pt-4 mt-4">
+                        <h4 class="text-sm font-semibold text-yellow-100 mb-2">Manuel Hesap Ekle</h4>
+                        <input type="text" id="accUsername" placeholder="Kullanıcı Adı" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-yellow-400 outline-none text-sm mb-2">
+                        <input type="password" id="accPassword" placeholder="Şifre" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-yellow-400 outline-none text-sm mb-2">
+                        <button id="btnAddAccountLocal" class="w-full bg-yellow-500/20 hover:bg-yellow-500/40 text-yellow-400 border border-yellow-500/50 px-3 py-2 rounded-xl text-sm font-bold transition-all">Sisteme Kaydet</button>
+                    </div>
+                </div>
+
+                <!-- Kayıtlı Hesaplar Listesi -->
+                <div class="lg:col-span-5 glass rounded-2xl p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-xl font-semibold text-yellow-100 flex items-center"><i data-lucide="database" class="w-5 h-5 mr-2"></i> Depolanan Bot Hesaplar</h3>
+                        <span class="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded border border-yellow-500/30" id="totalAccountsBadge">0 Hesap</span>
+                    </div>
+                    <p class="text-xs text-yellow-50/50 mb-4">Bu hesaplar sistemin diskinde kalıcı olarak saklanır. Yedekleme yaparak bilgisayarınıza indirebilir, formattan sonra tek tıkla geri yükleyebilirsiniz.</p>
+                    
+                    <div class="flex flex-wrap gap-2 mb-4 pb-4 border-b border-white/5">
+                        <button id="btnBackupAccounts" class="bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 border border-blue-500/50 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition-all shadow-[0_0_10px_rgba(59,130,246,0.2)]">
+                            <i data-lucide="download" class="w-4 h-4 mr-2"></i> Yedekle (.json)
+                        </button>
+                        <input type="file" id="fileRestoreAccounts" class="hidden" accept=".json">
+                        <button id="btnRestoreAccounts" class="bg-green-500/20 hover:bg-green-500/40 text-green-400 border border-green-500/50 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition-all shadow-[0_0_10px_rgba(34,197,94,0.2)]">
+                            <i data-lucide="upload" class="w-4 h-4 mr-2"></i> Geri Yükle
+                        </button>
+                        <button id="btnCheckHealth" class="bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 border border-purple-500/50 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition-all ml-auto shadow-[0_0_10px_rgba(168,85,247,0.2)]">
+                            <i data-lucide="activity" class="w-4 h-4 mr-2"></i> Sağlık Kontrolü
+                        </button>
+                    </div>
+
+                    <div id="accountsList" class="space-y-2 max-h-[400px] overflow-y-auto scrollbar-custom pr-2">
+                        <div class="text-center text-yellow-50/30 text-sm py-8 border border-dashed border-white/10 rounded-xl" id="emptyAccountsText">
+                            Sistemde kayıtlı bot hesap yok.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bot Log Paneli ve Otomatik İşlemler -->
+                <div class="lg:col-span-4 glass rounded-2xl p-6">
+                    <h3 class="text-xl font-semibold text-yellow-100 mb-2 flex items-center"><i data-lucide="terminal" class="w-5 h-5 mr-2"></i> Bot Log & Oto-İşlemler</h3>
+                    <p class="text-xs text-yellow-50/50 mb-4">Bot işlemlerinin canlı logları ve otomatik hesap işlemleri.</p>
+                    
+                    <!-- Bot Log Ekranı -->
+                    <div id="botLogContainer" class="bg-black/60 border border-yellow-500/20 rounded-xl p-3 mb-4 h-48 overflow-y-auto font-mono text-xs">
+                        <div class="text-yellow-50/30 italic">Bot logları burada görünecek...</div>
+                    </div>
+                    
+                    <!-- Otomatik Tarayıcı Sistemi -->
+                    <div class="border-t border-white/5 pt-4 mb-4">
+                        <h4 class="text-sm font-semibold text-yellow-100 mb-3 flex items-center">
+                            <i data-lucide="scan" class="w-4 h-4 mr-2 text-cyan-400"></i> 
+                            Otomatik Canlı Yayın Tarayıcı
+                            <span id="scannerStatusBadge" class="ml-2 px-2 py-0.5 rounded text-[10px] bg-gray-500/20 text-gray-400 border border-gray-500/30">PASİF</span>
+                        </h4>
+                        <p class="text-[10px] text-yellow-50/50 mb-3">Bot hesaplarınız her 4 dakikada bir otomatik olarak canlı yayıncıları tarar. Bulunan yayıncılar "Onay Bekleyenler" listesinde birikir. Siz onaylayınca ana radara eklenir.</p>
+                        
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Tarama Sıklığı</div>
+                                <div class="text-sm font-bold text-cyan-400">4 Dakika</div>
+                            </div>
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Hesap/ Tarama</div>
+                                <div class="text-sm font-bold text-cyan-400">10 Hesap</div>
+                            </div>
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Bekleyen Onay</div>
+                                <div id="pendingApprovalCount" class="text-sm font-bold text-pink-400">0</div>
+                            </div>
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Toplam Bulunan</div>
+                                <div id="totalDiscoveredCount" class="text-sm font-bold text-green-400">0</div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex gap-2">
+                            <button id="btnStartScanner" onclick="toggleScanner(true)" class="flex-1 bg-cyan-500/20 hover:bg-cyan-500/40 text-cyan-400 border border-cyan-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                <i data-lucide="play" class="w-4 h-4 mr-1"></i> Başlat
+                            </button>
+                            <button id="btnStopScanner" onclick="toggleScanner(false)" class="flex-1 bg-red-500/20 hover:bg-red-500/40 text-red-400 border border-red-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center hidden">
+                                <i data-lucide="square" class="w-4 h-4 mr-1"></i> Durdur
+                            </button>
+                            <button onclick="showDiscoveredStreamers()" class="flex-1 bg-pink-500/20 hover:bg-pink-500/40 text-pink-400 border border-pink-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                <i data-lucide="list" class="w-4 h-4 mr-1"></i> Onay Listesi
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Bot Sistemi (Yeni) -->
+                    <div class="border-t border-white/5 pt-4 mb-4">
+                        <h4 class="text-sm font-semibold text-yellow-100 mb-3 flex items-center">
+                            <i data-lucide="smartphone" class="w-4 h-4 mr-2 text-purple-400"></i> 
+                            Puppeteer Mobile Bot
+                            <span id="mobileBotStatusBadge" class="ml-2 px-2 py-0.5 rounded text-[10px] bg-gray-500/20 text-gray-400 border border-gray-500/30">YENI</span>
+                        </h4>
+                        <p class="text-[10px] text-yellow-50/50 mb-3">Mobil cihaz emülasyonu ile sandık toplama. Chrome headless mod, düşük RAM kullanımı (~400MB), ses/video kapalı.</p>
+                        
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Cihaz Profili</div>
+                                <div class="text-xs font-bold text-purple-400">iPhone/Samsung</div>
+                            </div>
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">RAM Kullanımı</div>
+                                <div class="text-xs font-bold text-green-400">~400 MB</div>
+                            </div>
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Mod</div>
+                                <div class="text-xs font-bold text-cyan-400">Headless</div>
+                            </div>
+                            <div class="bg-black/40 rounded-lg p-2 border border-white/5">
+                                <div class="text-[10px] text-yellow-50/50">Ses/Video</div>
+                                <div class="text-xs font-bold text-red-400">Kapalı</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Jeton Bakiyesi Paneli -->
+                        <div class="bg-gradient-to-r from-yellow-500/10 to-orange-500/10 rounded-xl p-3 border border-yellow-500/30 mb-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <i data-lucide="coins" class="w-4 h-4 text-yellow-400"></i>
+                                    <span class="text-xs font-bold text-yellow-200">Toplam Jeton</span>
+                                </div>
+                                <span id="totalCoinsDisplay" class="text-lg font-bold text-yellow-400">0</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="bg-black/30 rounded-lg p-1">
+                                    <div class="text-[10px] text-yellow-50/50">Hesap</div>
+                                    <div id="totalAccountsDisplay" class="text-sm font-bold text-cyan-400">0</div>
+                                </div>
+                                <div class="bg-black/30 rounded-lg p-1">
+                                    <div class="text-[10px] text-yellow-50/50">Sandık</div>
+                                    <div id="totalChestsDisplay" class="text-sm font-bold text-pink-400">0</div>
+                                </div>
+                                <div class="bg-black/30 rounded-lg p-1">
+                                    <div class="text-[10px] text-yellow-50/50">Ort/Hesap</div>
+                                    <div id="avgCoinsDisplay" class="text-sm font-bold text-green-400">0</div>
+                                </div>
+                            </div>
+                            <button onclick="refreshCoinBalances()" class="w-full mt-2 bg-yellow-500/20 hover:bg-yellow-500/40 text-yellow-400 border border-yellow-500/50 px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all flex items-center justify-center">
+                                <i data-lucide="refresh-cw" class="w-3 h-3 mr-1"></i> Bakiyeleri Güncelle
+                            </button>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <input type="text" id="mobileTargetStreamer" placeholder="Hedef Yayıncı (örn: taş_plak)" class="w-full bg-black/50 border border-purple-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-purple-400 outline-none text-sm">
+                            
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="testMobileBot()" class="bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 border border-purple-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="test-tube" class="w-4 h-4 mr-1"></i> Test Et
+                                </button>
+                                <button onclick="startMobileCollection()" class="bg-green-500/20 hover:bg-green-500/40 text-green-400 border border-green-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="play-circle" class="w-4 h-4 mr-1"></i> Başlat
+                                </button>
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <select id="mobileDeviceSelect" class="flex-1 bg-black/50 border border-purple-500/30 rounded-xl px-3 py-2 text-yellow-100 text-xs outline-none focus:border-purple-400">
+                                    <option value="random">🎲 Rastgele Cihaz</option>
+                                    <option value="iphone14">📱 iPhone 14 Pro</option>
+                                    <option value="samsung">📱 Samsung S23</option>
+                                    <option value="pixel">📱 Pixel 7</option>
+                                </select>
+                                <select id="mobileAccountCount" class="w-24 bg-black/50 border border-purple-500/30 rounded-xl px-2 py-2 text-yellow-100 text-xs outline-none focus:border-purple-400">
+                                    <option value="1">1 Hesap</option>
+                                    <option value="3">3 Hesap</option>
+                                    <option value="5" selected>5 Hesap</option>
+                                    <option value="10">10 Hesap</option>
+                                </select>
+                            </div>
+                            
+                            <!-- Anti-Ban Ayarları -->
+                            <div class="bg-gradient-to-r from-red-500/10 to-orange-500/10 rounded-xl p-2 border border-red-500/30">
+                                <div class="flex items-center justify-between mb-2">
+                                    <div class="flex items-center gap-1">
+                                        <i data-lucide="shield" class="w-3 h-3 text-red-400"></i>
+                                        <span class="text-[10px] font-bold text-red-200">Anti-Ban Modu</span>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="antiBanToggle" class="sr-only peer" checked>
+                                        <div class="w-8 h-4 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-green-500"></div>
+                                    </label>
+                                </div>
+                                <div class="grid grid-cols-2 gap-1 text-[9px] text-yellow-50/60">
+                                    <div class="flex items-center gap-1"><i data-lucide="heart" class="w-3 h-3"></i> 10 Beğeni</div>
+                                    <div class="flex items-center gap-1"><i data-lucide="mouse-pointer" class="w-3 h-3"></i> 10 Tıklama</div>
+                                </div>
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <input type="number" id="mobileChestLimit" placeholder="Jeton limiti (5)" value="5" min="1" max="20" class="flex-1 bg-black/50 border border-purple-500/30 rounded-xl px-3 py-2 text-yellow-100 text-xs outline-none focus:border-purple-400">
+                                <label class="flex items-center gap-1 px-2 py-1 bg-green-500/10 rounded-lg cursor-pointer border border-green-500/30">
+                                    <input type="checkbox" id="instantTransferToggle" checked class="w-3 h-3 accent-green-500">
+                                    <span class="text-[10px] text-green-400">Anında Transfer</span>
+                                </label>
+                            </div>
+                            
+                            <!-- Jeton Transfer Bölümü -->
+                            <div class="bg-gradient-to-r from-pink-500/10 to-purple-500/10 rounded-xl p-3 border border-pink-500/30 mt-3">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <i data-lucide="gift" class="w-4 h-4 text-pink-400"></i>
+                                    <span class="text-xs font-bold text-pink-200">Jeton Transfer Hedefi</span>
+                                </div>
+                                <input type="text" id="coinTransferTarget" placeholder="Hedef hesap (örn: magicianos)" class="w-full bg-black/50 border border-pink-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-pink-400 outline-none text-sm mb-2">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="transferAllCoins()" class="bg-pink-500/20 hover:bg-pink-500/40 text-pink-400 border border-pink-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                        <i data-lucide="send" class="w-4 h-4 mr-1"></i> Tümünü Transfer
+                                    </button>
+                                    <button onclick="enableAutoTransfer()" id="autoTransferBtn" class="bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 border border-purple-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                        <i data-lucide="repeat" class="w-4 h-4 mr-1"></i> Otomatik: KAPALI
+                                    </button>
+                                </div>
+                                <div class="text-[10px] text-yellow-50/50 mt-2 text-center">
+                                    Limit aşınca otomatik transfer eder • Tüm bot hesaplarından toplar
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Otomatik İşlem Seçenekleri -->
+                    <div class="border-t border-white/5 pt-4">
+                        <h4 class="text-sm font-semibold text-yellow-100 mb-3 flex items-center">
+                            <i data-lucide="zap" class="w-4 h-4 mr-2 text-yellow-400"></i> 
+                            Hesap ile Otomatik İşlemler
+                        </h4>
+                        
+                        <div class="space-y-2">
+                            <input type="text" id="autoActionVideoUrl" placeholder="TikTok Video URL'si" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-yellow-400 outline-none text-sm">
+                            
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="runAutoActionWithSingleAccount('like')" class="bg-pink-500/20 hover:bg-pink-500/40 text-pink-400 border border-pink-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="heart" class="w-4 h-4 mr-1"></i> Beğen
+                                </button>
+                                <button onclick="runAutoActionWithSingleAccount('comment')" class="bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 border border-blue-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="message-circle" class="w-4 h-4 mr-1"></i> Yorum
+                                </button>
+                                <button onclick="runAutoActionWithSingleAccount('share')" class="bg-green-500/20 hover:bg-green-500/40 text-green-400 border border-green-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="share-2" class="w-4 h-4 mr-1"></i> Paylaş
+                                </button>
+                                <button onclick="runAutoActionWithSingleAccount('favorite')" class="bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 border border-purple-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="bookmark" class="w-4 h-4 mr-1"></i> Favori
+                                </button>
+                            </div>
+                            
+                            <button onclick="runAutoActionWithAllAccounts('like')" class="w-full bg-gradient-to-r from-yellow-500/20 to-amber-500/20 hover:from-yellow-500/40 hover:to-amber-500/40 text-yellow-400 border border-yellow-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center mt-2">
+                                <i data-lucide="users" class="w-4 h-4 mr-2"></i> 
+                                Tüm Aktif Hesaplarla Beğeni (Toplu)
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- CDN STREAM VIEWER BOT -->
+                    <div class="border-t border-white/5 pt-4 mt-4">
+                        <h4 class="text-sm font-semibold text-yellow-100 mb-3 flex items-center">
+                            <i data-lucide="video" class="w-4 h-4 mr-2 text-blue-400"></i> 
+                            CDN Stream Viewer
+                            <span id="viewerBotBadge" class="ml-2 px-2 py-0.5 rounded text-[10px] bg-gray-500/20 text-gray-400 border border-gray-500/30">PASİF</span>
+                        </h4>
+                        <div class="bg-blue-500/10 border border-blue-500/30 rounded-lg p-2 mb-3">
+                            <p class="text-[10px] text-blue-200">
+                                📡 <strong>CDN YAKLAŞIMI:</strong> TikTok'un video stream'ine direkt HTTP bağlantı. HTTP 200 OK = İzleyici sayılır. Çok daha hafif ve etkili!
+                            </p>
+                        </div>
+                        
+                        <div class="space-y-2">
+                            <input type="text" id="viewerBotTarget" placeholder="Hedef yayıncı (örn: osman20.40)" class="w-full bg-black/50 border border-blue-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-blue-400 outline-none text-sm">
+                            
+                            <div class="flex gap-2">
+                                <select id="viewerBotCount" class="flex-1 bg-black/50 border border-blue-500/30 rounded-xl px-3 py-2 text-yellow-100 text-xs outline-none focus:border-blue-400">
+                                    <option value="5">� 5 İzleyici (Test)</option>
+                                    <option value="10" selected>� 10 İzleyici (Önerilen)</option>
+                                    <option value="20">� 20 İzleyici (Max)</option>
+                                </select>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 rounded-xl p-2 border border-blue-500/30">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-1">
+                                            <i data-lucide="users" class="w-3 h-3 text-blue-400"></i>
+                                            <span class="text-[10px] text-blue-200">Aktif</span>
+                                        </div>
+                                        <span id="activeViewerCount" class="text-lg font-bold text-blue-400">0</span>
+                                    </div>
+                                </div>
+                                <div class="bg-gradient-to-r from-green-500/10 to-emerald-500/10 rounded-xl p-2 border border-green-500/30">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex items-center gap-1">
+                                            <i data-lucide="shield" class="w-3 h-3 text-green-400"></i>
+                                            <span class="text-[10px] text-green-200">Proxy</span>
+                                        </div>
+                                        <span id="workingProxyCount" class="text-lg font-bold text-green-400">0</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="text-[9px] text-yellow-50/50 px-1 space-y-1">
+                                <div>💾 RAM: ~<span id="estimatedRam">0</span>MB | 2sn bekleme | 5 max</div>
+                                <div class="text-blue-300">🎯 HTTP 200 OK = İzleyici sayılır</div>
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <button onclick="startViewerBot()" class="flex-1 bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 border border-blue-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="play" class="w-4 h-4 mr-1"></i> BAŞLAT
+                                </button>
+                                <button onclick="stopViewerBot()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 border border-gray-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                    <i data-lucide="square" class="w-4 h-4 mr-1"></i> Durdur
+                                </button>
+                                <button onclick="getViewerStatus()" class="bg-black/50 hover:bg-black/70 border border-blue-500/30 text-blue-400 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="flex items-center gap-2 px-2 py-1 bg-black/30 rounded-lg">
+                                <i data-lucide="zap" class="w-3 h-3 text-yellow-400"></i>
+                                <span class="text-[9px] text-yellow-50/70">CDN Stream: HLS/M3U8 bağlantısı</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VIEW 6: YEREL AJANS REHBERİ -->
+        <!-- ========================================== -->
+        <div id="view-agencies" class="view-section hidden">
+            <!-- Aynı Kod (Kısaltılmamış) -->
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 border-b border-white/5 pb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-white flex items-center"><i data-lucide="building-2" class="w-6 h-6 mr-3 text-yellow-400"></i> Yerel Ajans Rehberi</h2>
+                    <p class="text-xs text-yellow-50/50 mt-1 ml-9">Rekabet analizleri ve CRM takip tablosu.</p>
+                </div>
+                <span class="mt-4 sm:mt-0 text-xs bg-green-500/10 text-green-400 border border-green-500/20 px-3 py-1.5 rounded-full flex items-center"><i data-lucide="shield-check" class="w-4 h-4 mr-1"></i> Çevrimdışı (KVKK Uyumlu)</span>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Sol Panel: Ajans Ekleme / Yönetim -->
+                <div class="lg:col-span-1 space-y-6">
+                    <div class="glass rounded-2xl p-6 h-fit border-t-4 border-t-blue-500 relative overflow-hidden">
+                        <i data-lucide="building" class="absolute -right-4 -bottom-4 w-32 h-32 text-blue-500/10"></i>
+                        <h3 class="text-xl font-semibold text-yellow-100 mb-2 relative z-10">Manuel Ajans Ekle <i data-lucide="info" class="w-4 h-4 inline-block text-blue-400 ml-1 cursor-help" title="TikTok API'si gizlilik politikası gereği ajans verilerini dışarıya vermez. Hacimler tahmini/manuel takip edilir."></i></h3>
+                        <p class="text-xs text-yellow-50/70 mb-5 relative z-10">TikTok politikaları gereği ajansların resmi hacimleri dışarıdan otomatik çekilemez. Kendi bildiğiniz verilerle rakiplerinizin başlangıç hacmini girip CRM tablonuzda takip edebilirsiniz.</p>
+                        
+                        <div class="relative z-10 space-y-3">
+                            <input type="text" id="agencyNameInput" placeholder="Ajans Adı (Örn: Yıldız Medya)" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none text-sm transition-colors">
+                            <input type="number" id="agencyTransactionsInput" placeholder="Tahmini Başlangıç Hacmi (İsteğe bağlı, Örn: 5000)" class="w-full bg-black/50 border border-yellow-500/30 rounded-xl px-4 py-3 text-yellow-100 focus:border-yellow-400 outline-none text-sm transition-colors">
+                            
+                            <button id="btnAddAgency" class="w-full bg-blue-500/20 hover:bg-blue-500/40 border border-blue-500/50 text-blue-200 font-bold py-3 rounded-xl transition-all shadow-[0_0_15px_rgba(59,130,246,0.2)] flex justify-center items-center">
+                                <i data-lucide="plus-circle" class="w-5 h-5 mr-2"></i> Ajansı Kaydet
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-2xl p-6 h-fit border-t-4 border-t-yellow-500 relative overflow-hidden">
+                        <i data-lucide="globe" class="absolute -right-4 -bottom-4 w-32 h-32 text-yellow-500/10"></i>
+                        
+                        <div class="flex items-center justify-between mb-4 relative z-10">
+                            <h3 class="text-xl font-semibold text-yellow-100 flex items-center">
+                                <i data-lucide="compass" class="w-5 h-5 mr-2 text-yellow-400"></i> Keşfet
+                            </h3>
+                            <select id="countryFilterSelect" class="bg-black/50 border border-yellow-500/30 rounded-xl px-2 py-1.5 text-yellow-100 text-xs outline-none focus:border-yellow-400 cursor-pointer transition-colors w-28">
+                                <option value="all">🌍 Tümü</option>
+                                <option value="TR">🇹🇷 Türkiye</option>
+                                <option value="UK">🇬🇧 Birleşik Krallık</option>
+                                <option value="DE">🇩🇪 Almanya</option>
+                                <option value="FR">🇫🇷 Fransa</option>
+                                <option value="IT">🇮🇹 İtalya</option>
+                                <option value="ES">🇪🇸 İspanya</option>
+                                <option value="RU">🇷🇺 Rusya</option>
+                                <option value="UA">🇺🇦 Ukrayna</option>
+                                <option value="PL">🇵🇱 Polonya</option>
+                                <option value="NL">🇳🇱 Hollanda</option>
+                                <option value="SE">🇸🇪 İsveç</option>
+                                <option value="CH">🇨🇭 İsviçre</option>
+                                <option value="GR">🇬🇷 Yunanistan</option>
+                                <option value="US">🇺🇸 ABD</option>
+                                <option value="CA">🇨🇦 Kanada</option>
+                                <option value="BR">🇧🇷 Brezilya</option>
+                                <option value="MX">🇲🇽 Meksika</option>
+                                <option value="AR">🇦🇷 Arjantin</option>
+                                <option value="CO">🇨🇴 Kolombiya</option>
+                                <option value="CL">🇨🇱 Şili</option>
+                                <option value="PE">🇵🇪 Peru</option>
+                                <option value="JP">🇯🇵 Japonya</option>
+                                <option value="KR">🇰🇷 Güney Kore</option>
+                                <option value="ID">🇮🇩 Endonezya</option>
+                                <option value="VN">🇻🇳 Vietnam</option>
+                                <option value="TH">🇹🇭 Tayland</option>
+                                <option value="PH">🇵🇭 Filipinler</option>
+                                <option value="MY">🇲🇾 Malezya</option>
+                                <option value="AU">🇦🇺 Avustralya</option>
+                                <option value="SG">🇸🇬 Singapur</option>
+                                <option value="TW">🇹🇼 Tayvan</option>
+                                <option value="PK">🇵🇰 Pakistan</option>
+                                <option value="BD">🇧🇩 Bangladeş</option>
+                                <option value="AE">🇦🇪 B.A.E.</option>
+                                <option value="SA">🇸🇦 S. Arabistan</option>
+                                <option value="EG">🇪🇬 Mısır</option>
+                                <option value="MA">🇲🇦 Fas</option>
+                                <option value="DZ">🇩🇿 Cezayir</option>
+                                <option value="IQ">🇮🇶 Irak</option>
+                                <option value="ZA">🇿🇦 Güney Afrika</option>
+                                <option value="NG">🇳🇬 Nijerya</option>
+                                <option value="KE">🇰🇪 Kenya</option>
+                            </select>
+                        </div>
+                        
+                        <p class="text-xs text-yellow-50/70 mb-4 relative z-10">Global ve yerel ajansları keşfedip takip listenize aktarın.</p>
+                        
+                        <div id="suggestedAgenciesList" class="space-y-3 relative z-10 max-h-[350px] overflow-y-auto scrollbar-custom pr-2">
+                            <!-- JS injected -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sağ Panel: Sıralama ve Performans -->
+                <div class="lg:col-span-2 glass rounded-2xl p-6">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 border-b border-white/5 pb-4">
+                        <h3 class="text-xl font-semibold text-yellow-100 flex items-center mb-3 sm:mb-0"><i data-lucide="bar-chart-2" class="w-5 h-5 mr-2 text-yellow-400"></i> Liderlik Tablosu</h3>
+                        <select id="sortAgenciesSelect" class="bg-black/50 border border-yellow-500/30 rounded-xl px-3 py-2 text-yellow-100 text-sm outline-none focus:border-yellow-400 cursor-pointer transition-colors">
+                            <option value="transactions">🏆 İşlem Sayısına Göre</option>
+                            <option value="popularity">🌟 Popülerliğe Göre</option>
+                            <option value="name">🔤 Ada Göre (A-Z)</option>
+                        </select>
+                    </div>
+                    
+                    <div id="agenciesList" class="space-y-3 max-h-[500px] overflow-y-auto scrollbar-custom pr-2">
+                        <!-- Items inject here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Global QR Scanner Modal -->
+    <div id="qrModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm px-4">
+        <div class="glass rounded-2xl p-6 w-full max-w-md relative border-t-4 border-t-yellow-500 shadow-2xl">
+            <button id="closeQrModal" class="absolute top-4 right-4 text-yellow-50/50 hover:text-yellow-400 transition-colors z-10 bg-black/50 rounded-full p-1" title="Kapat">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <h3 class="text-xl font-semibold text-yellow-100 mb-4 flex items-center"><i data-lucide="qr-code" class="w-5 h-5 mr-2"></i> Kamera ile Tarama</h3>
+            
+            <div id="qr-reader" class="w-full bg-black/50 rounded-xl overflow-hidden border border-yellow-500/30 min-h-[300px] flex items-center justify-center relative">
+                <!-- Fallback info before camera loads -->
+                <div class="absolute inset-0 flex flex-col items-center justify-center text-yellow-50/30 p-4 text-center z-0 pointer-events-none">
+                    <i data-lucide="camera" class="w-10 h-10 mb-2"></i>
+                    <span class="text-sm">Kamera izni bekleniyor... Yükleniyor...</span>
+                </div>
+            </div>
+            
+            <p class="text-xs text-yellow-50/50 mt-4 text-center">Kameranızı TikTok QR koduna (kullanıcı veya ajans) doğru tutun. Okuma otomatik olarak yapılacaktır.</p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="main.js"></script>
+</body>
+</html>
