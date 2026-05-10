@@ -545,28 +545,25 @@ function getRandomMobileDevice() {
     return mobileDevices[Math.floor(Math.random() * mobileDevices.length)];
 }
 
-// ==================== CDN STREAM VIEWER BOT ====================
-// YENİ YAKLAŞIM: TikTok CDN/HLS Stream'e direkt HTTP bağlantı
-// WebSocket yerine HTTP 200 OK ile "izleyici" olma
-// Çok daha hafif, çok daha etkili!
-// Her viewer bir HTTP stream bağlantısı = Potansiyel +1 izleyici
+// ==================== PUPPETEER MULTI-BROWSER VIEWER BOT ====================
+// GERÇEK ÇÖZÜM: Her izleyici için gerçek Chrome browser instance
+// Bu kaynak tüketici ama en gerçekçi yaklaşım
+// Her browser gerçek TikTok live sayfasını açar
 
-let cdnViewerConfig = {
+let puppeteerViewerConfig = {
     enabled: false,
     targetStreamer: null,
-    viewerCount: 30,           // Varsayılan: 30
+    viewerCount: 5,            // Varsayılan: 5 (her browser ~50MB RAM)
     proxyList: [],
     workingProxies: [],
     stayDuration: 300000,      // 5 dakika kalma
-    connectionDelay: 2000,     // Her bağlantı arası 2 saniye
-    maxConcurrent: 5,          // 5 eşzamanlı stream bağlantısı
-    autoRotate: true,
-    hlsUrl: null,              // Stream URL (roomInfo'dan alınacak)
-    roomId: null
+    connectionDelay: 5000,     // Her browser arası 5 saniye (CPU/RAM koruması)
+    maxConcurrent: 2,        // Sadece 2 eşzamanlı (sistem kararlılığı için)
+    headless: true             // Headless mod (ekran gösterme)
 };
 
-let activeCdnViewers = new Map(); // viewerId -> { connection, axiosInstance, joinedAt }
-let cdnViewerInterval = null;
+let activePuppeteerViewers = new Map(); // viewerId -> { browser, page, joinedAt }
+let puppeteerViewerInterval = null;
 
 // ÜCRETSİZ PROXY APİLERİ
 const FREE_PROXY_APIS = [
@@ -602,121 +599,108 @@ async function testProxy(proxy) {
     } catch(e) { return false; }
 }
 
-// CDN Stream Viewer oluştur - HTTP HLS Stream bağlantısı
-async function createCdnStreamViewer(streamer, hlsUrl, proxy, viewerId, ws) {
+// Puppeteer Multi-Browser Viewer oluştur - Gerçek Chrome instance
+async function createPuppeteerViewer(streamer, proxy, viewerId, ws) {
     try {
-        // Her viewer için benzersiz session
-        const sessionId = Math.random().toString(36).substring(2, 15);
+        // Puppeteer'ı dinamik import et
+        if (!puppeteer) {
+            puppeteer = require('puppeteer-extra');
+            const StealthPlugin = require('puppeteer-extra-plugin-stealth');
+            puppeteer.use(StealthPlugin());
+        }
         
-        // Axios config - Proxy ile veya direkt
-        const axiosConfig = {
-            method: 'GET',
-            url: hlsUrl,
-            timeout: 15000,
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept': '*/*',
-                'Accept-Language': 'en-US,en;q=0.9',
-                'Referer': `https://www.tiktok.com/@${streamer}/live`,
-                'Origin': 'https://www.tiktok.com'
-            },
-            // Stream verisini tamponlamamak için (sadece bağlı kal)
-            responseType: 'stream',
-            // İlk chunk'u alınca bağlantı başarılı sayılır
-            maxContentLength: 1024 * 1024 // Sadece ilk 1MB
+        const device = getRandomMobileDevice();
+        
+        // Browser launch options
+        const launchOptions = {
+            headless: puppeteerViewerConfig.headless,
+            args: [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-accelerated-2d-canvas',
+                '--disable-gpu',
+                '--window-size=' + (device.viewport?.width || 375) + ',' + (device.viewport?.height || 812),
+                '--user-agent=' + device.userAgent
+            ],
+            defaultViewport: {
+                width: device.viewport?.width || 375,
+                height: device.viewport?.height || 812,
+                deviceScaleFactor: device.viewport?.deviceScaleFactor || 2,
+                isMobile: device.viewport?.isMobile || true,
+                hasTouch: device.viewport?.hasTouch || true
+            }
         };
         
         // Proxy varsa ekle
         if (proxy) {
             const [host, port] = proxy.split(':');
-            const HttpsProxyAgent = require('https-proxy-agent');
-            axiosConfig.httpsAgent = new HttpsProxyAgent(`http://${host}:${port}`);
-            axiosConfig.proxy = false; // axios'un native proxy'sini devre dışı bırak
+            launchOptions.args.push(`--proxy-server=http://${host}:${port}`);
         }
         
-        // CDN Stream'e bağlan
-        const response = await axios(axiosConfig);
+        // Gerçek Chrome browser aç
+        const browser = await puppeteer.launch(launchOptions);
+        const page = await browser.newPage();
         
-        // HTTP 200 OK = Başarılı!
-        if (response.status === 200) {
-            // Stream verisini tüketme sadece bağlı kal
-            // Ara sıra veri al (keep-alive için)
-            const stream = response.data;
-            let bytesReceived = 0;
-            
-            stream.on('data', (chunk) => {
-                bytesReceived += chunk.length;
-                // Sadece ilk 100KB al, sonra dur
-                if (bytesReceived > 100 * 1024) {
-                    stream.pause();
-                }
-            });
-            
-            // Başarıyla bağlandı - kaydet
-            const viewerData = {
-                id: viewerId,
-                sessionId,
-                streamer,
-                proxy,
-                response,
-                stream,
-                bytesReceived,
-                joinedAt: Date.now(),
-                connected: true
-            };
-            
-            // Heartbeat interval (20 saniyede bir stream'i resume et)
-            const heartbeatInterval = setInterval(() => {
-                if (viewerData.connected && stream) {
-                    try {
-                        stream.resume();
-                        setTimeout(() => stream.pause(), 1000); // 1 sn veri al
-                    } catch(e) {
-                        // Hata olursa bağlantı kopmuş demektir
-                        viewerData.connected = false;
-                    }
-                }
-            }, 20000);
-            
-            viewerData.heartbeatInterval = heartbeatInterval;
-            activeCdnViewers.set(viewerId, viewerData);
-            
-            // Stream kapandığında temizle
-            stream.on('close', () => {
-                viewerData.connected = false;
-                clearInterval(heartbeatInterval);
-                activeCdnViewers.delete(viewerId);
-            });
-            
-            stream.on('error', () => {
-                viewerData.connected = false;
-                clearInterval(heartbeatInterval);
-                activeCdnViewers.delete(viewerId);
-            });
-            
-            return { success: true, viewerId };
-        } else {
-            return { success: false, error: `HTTP ${response.status}` };
+        // TikTok live sayfasına git
+        await page.goto(`https://www.tiktok.com/@${streamer}/live`, {
+            waitUntil: 'networkidle2',
+            timeout: 30000
+        });
+        
+        // Sayfanın yüklenmesini bekle (5 saniye)
+        await new Promise(r => setTimeout(r, 5000));
+        
+        // Video elementinin varlığını kontrol et (canlı yayın aktif mi)
+        const hasVideo = await page.evaluate(() => {
+            const video = document.querySelector('video');
+            return !!video;
+        });
+        
+        if (!hasVideo) {
+            await browser.close();
+            return { success: false, error: 'Canlı yayın aktif değil veya video bulunamadı' };
         }
+        
+        // Başarıyla bağlandı - kaydet
+        const viewerData = {
+            id: viewerId,
+            streamer,
+            proxy,
+            browser,
+            page,
+            device,
+            joinedAt: Date.now(),
+            connected: true
+        };
+        
+        activePuppeteerViewers.set(viewerId, viewerData);
+        
+        ws.send(JSON.stringify({
+            type: 'bot_log',
+            message: `✅ [Browser Viewer #${viewerId}] @${streamer} gerçek Chrome ile bağlandı!`
+        }));
+        
+        return { success: true, viewerId };
         
     } catch(e) {
         return { success: false, error: e.message };
     }
 }
 
-// CDN Stream Viewer Bot'u başlat - HTTP HLS Stream bağlantıları
-async function startCdnViewerBot(targetStreamer, count, ws) {
-    cdnViewerConfig.enabled = true;
-    cdnViewerConfig.targetStreamer = targetStreamer;
-    cdnViewerConfig.viewerCount = count;
+// Puppeteer Multi-Browser Viewer Bot'u başlat - Gerçek Chrome instance'leri
+async function startPuppeteerViewerBot(targetStreamer, count, ws) {
+    puppeteerViewerConfig.enabled = true;
+    puppeteerViewerConfig.targetStreamer = targetStreamer;
+    puppeteerViewerConfig.viewerCount = count;
     
     ws.send(JSON.stringify({
         type: 'bot_log',
-        message: `🚀 [CDN STREAM BOT] ${count} izleyici için hazırlanıyor...`
+        message: `🚀 [PUPPETEER BOT] ${count} gerçek Chrome browser başlatılıyor...`
     }));
     ws.send(JSON.stringify({
         type: 'bot_log',
-        message: `📡 YENİ: CDN Stream bağlantısı (HTTP 200 OK)`
+        message: `⚠️ Her browser ~50MB RAM kullanır! Sistem yavaşlayabilir.`
     }));
     
     // 1. Proxy'leri çek ve test et
@@ -730,12 +714,12 @@ async function startCdnViewerBot(targetStreamer, count, ws) {
         for (const proxy of allProxies) {
             if (await testProxy(proxy)) {
                 workingProxies.push(proxy);
-                if (workingProxies.length >= 10) break;
+                if (workingProxies.length >= 5) break; // Sadece 5 proxy yeterli
             }
         }
     }
     
-    cdnViewerConfig.workingProxies = workingProxies;
+    puppeteerViewerConfig.workingProxies = workingProxies;
     
     if (workingProxies.length === 0) {
         ws.send(JSON.stringify({ 
@@ -749,45 +733,10 @@ async function startCdnViewerBot(targetStreamer, count, ws) {
         }));
     }
     
-    // 2. HLS Stream URL'sini al (tiktok-live-connector ile)
-    ws.send(JSON.stringify({ type: 'bot_log', message: `🔍 @${targetStreamer} stream bilgisi alınıyor...` }));
-    
-    try {
-        const { WebcastPushConnection } = require('tiktok-live-connector');
-        const tempConnection = new WebcastPushConnection(targetStreamer);
-        
-        await tempConnection.connect();
-        const roomInfo = await tempConnection.fetchRoomInfo();
-        const hlsUrl = roomInfo?.stream_url?.hls_pull_url;
-        const roomId = tempConnection.roomId;
-        
-        await tempConnection.disconnect();
-        
-        if (!hlsUrl) {
-            ws.send(JSON.stringify({ type: 'bot_log', message: `❌ Stream URL bulunamadı!` }));
-            return;
-        }
-        
-        cdnViewerConfig.hlsUrl = hlsUrl;
-        cdnViewerConfig.roomId = roomId;
-        
-        ws.send(JSON.stringify({ 
-            type: 'bot_log', 
-            message: `✅ Stream URL alındı: ${hlsUrl.substring(0, 50)}...` 
-        }));
-        
-    } catch(e) {
-        ws.send(JSON.stringify({
-            type: 'bot_log',
-            message: `❌ Stream bilgisi alınamadı: ${e.message}`
-        }));
-        return;
-    }
-    
-    // 3. CDN Stream viewer'ları ekle
+    // 2. Gerçek Chrome browser'ları aç
     ws.send(JSON.stringify({
         type: 'bot_log',
-        message: `🚀 ${count} CDN Stream viewer ekleniyor...`
+        message: `🌐 ${count} gerçek Chrome browser açılıyor...`
     }));
     
     let joinedCount = 0;
@@ -796,9 +745,13 @@ async function startCdnViewerBot(targetStreamer, count, ws) {
     for (let i = 0; i < count; i++) {
         const viewerId = i + 1;
         
-        // Eşzamanlı limit kontrolü
-        while (activeCdnViewers.size >= cdnViewerConfig.maxConcurrent) {
-            await new Promise(r => setTimeout(r, 1000));
+        // Eşzamanlı limit kontrolü - CPU/RAM koruması
+        while (activePuppeteerViewers.size >= puppeteerViewerConfig.maxConcurrent) {
+            ws.send(JSON.stringify({
+                type: 'bot_log',
+                message: `⏳ Eşzamanlı limit (${puppeteerViewerConfig.maxConcurrent}) dolu, bekleniyor...`
+            }));
+            await new Promise(r => setTimeout(r, 2000));
         }
         
         // Proxy seç
@@ -809,12 +762,11 @@ async function startCdnViewerBot(targetStreamer, count, ws) {
         try {
             ws.send(JSON.stringify({
                 type: 'bot_log',
-                message: `🔌 Viewer #${viewerId} CDN'e bağlanıyor...${proxy ? ' (proxy)' : ' (direkt)'}`
+                message: `🔌 Browser #${viewerId} başlatılıyor...${proxy ? ' (proxy ile)' : ' (direkt)'}`
             }));
             
-            const result = await createCdnStreamViewer(
+            const result = await createPuppeteerViewer(
                 targetStreamer, 
-                cdnViewerConfig.hlsUrl, 
                 proxy, 
                 viewerId, 
                 ws
@@ -824,149 +776,161 @@ async function startCdnViewerBot(targetStreamer, count, ws) {
                 joinedCount++;
                 ws.send(JSON.stringify({
                     type: 'bot_log',
-                    message: `✅ Viewer #${viewerId} CDN'e bağlandı! (${joinedCount}/${count})`
+                    message: `✅ Browser #${viewerId} açıldı! (${joinedCount}/${count})`
                 }));
             } else {
                 failedCount++;
                 ws.send(JSON.stringify({
                     type: 'bot_log',
-                    message: `❌ Viewer #${viewerId} hata: ${result.error}`
+                    message: `❌ Browser #${viewerId} hata: ${result.error}`
                 }));
             }
         } catch(e) {
             failedCount++;
             ws.send(JSON.stringify({
                 type: 'bot_log',
-                message: `❌ Viewer #${viewerId} exception: ${e.message}`
+                message: `❌ Browser #${viewerId} exception: ${e.message}`
             }));
         }
         
-        // Her 5 viewer'da bir durum logu
-        if (viewerId % 5 === 0 || viewerId === count) {
-            ws.send(JSON.stringify({
-                type: 'bot_log',
-                message: `👁️ [CDN Viewer] ${joinedCount}/${count} aktif (Başarısız: ${failedCount})`
-            }));
-        }
+        // Her browser'da bir durum logu
+        ws.send(JSON.stringify({
+            type: 'bot_log',
+            message: `👁️ [Puppeteer] ${joinedCount}/${count} aktif (Başarısız: ${failedCount})`
+        }));
         
-        // Bekleme - IP ban koruması
-        await new Promise(r => setTimeout(r, cdnViewerConfig.connectionDelay));
+        // Uzun bekleme - sistem kararlılığı için (5 saniye)
+        await new Promise(r => setTimeout(r, puppeteerViewerConfig.connectionDelay));
     }
     
     ws.send(JSON.stringify({
         type: 'bot_log',
-        message: `✅ [CDN STREAM BOT] ${joinedCount}/${count} izleyici aktif!`
+        message: `✅ [PUPPETEER BOT] ${joinedCount}/${count} gerçek browser aktif!`
+    }));
+    ws.send(JSON.stringify({
+        type: 'bot_log',
+        message: `⚠️ NOT: Bu gerçek browser'lar izleyici sayısına etki etmeyebilir!`
+    }));
+    ws.send(JSON.stringify({
+        type: 'bot_log',
+        message: `💡 TikTok sadece gerçek hesapları izleyici sayar.`
     }));
     
     // Rotasyon başlat
-    startCdnViewerRotation(ws);
+    startPuppeteerViewerRotation(ws);
 }
 
-// CDN Stream Viewer rotasyonu
-function startCdnViewerRotation(ws) {
-    if (cdnViewerInterval) clearInterval(cdnViewerInterval);
+// Puppeteer Multi-Browser Viewer rotasyonu
+let isAddingBrowsers = false; // Spam önleme flag
+
+function startPuppeteerViewerRotation(ws) {
+    if (puppeteerViewerInterval) clearInterval(puppeteerViewerInterval);
     
-    cdnViewerInterval = setInterval(async () => {
-        if (!cdnViewerConfig.enabled) return;
+    puppeteerViewerInterval = setInterval(async () => {
+        if (!puppeteerViewerConfig.enabled) return;
+        if (isAddingBrowsers) return; // Zaten browser ekleniyorsa bekle
         
         const now = Date.now();
         const toRemove = [];
         
-        // Süresi dolan veya kapalı bağlantıları bul
-        activeCdnViewers.forEach((viewer, id) => {
-            if (now - viewer.joinedAt > cdnViewerConfig.stayDuration) {
-                toRemove.push(id);
-            }
-            if (!viewer.connected) {
+        // Süresi dolan browser'ları bul
+        activePuppeteerViewers.forEach((viewer, id) => {
+            if (now - viewer.joinedAt > puppeteerViewerConfig.stayDuration) {
                 toRemove.push(id);
             }
         });
         
-        // Eski viewer'ları kapat
+        // Eski browser'ları kapat
         for (const id of toRemove) {
-            const viewer = activeCdnViewers.get(id);
+            const viewer = activePuppeteerViewers.get(id);
             if (viewer) {
-                if (viewer.heartbeatInterval) clearInterval(viewer.heartbeatInterval);
-                if (viewer.stream) viewer.stream.destroy();
-                if (viewer.response && viewer.response.destroy) viewer.response.destroy();
-                activeCdnViewers.delete(id);
+                try {
+                    if (viewer.browser) await viewer.browser.close();
+                } catch(e) {}
+                activePuppeteerViewers.delete(id);
             }
         }
         
-        // Yeni viewer'lar ekle
-        const currentCount = activeCdnViewers.size;
-        const targetCount = cdnViewerConfig.viewerCount;
+        // Yeni browser'lar ekle
+        const currentCount = activePuppeteerViewers.size;
+        const targetCount = puppeteerViewerConfig.viewerCount;
         const needed = targetCount - currentCount;
         
-        if (needed > 0 && cdnViewerConfig.hlsUrl) {
+        if (needed > 0) {
+            isAddingBrowsers = true;
+            
             ws.send(JSON.stringify({
                 type: 'bot_log',
-                message: `🔄 [CDN Rotasyon] ${needed} yeni izleyici ekleniyor...`
+                message: `🔄 [Puppeteer Rotasyon] ${needed} yeni browser ekleniyor...`
             }));
             
-            for (let i = 0; i < needed; i++) {
+            for (let i = 0; i < needed && activePuppeteerViewers.size < targetCount; i++) {
                 const newId = Date.now() + i;
-                const proxy = cdnViewerConfig.workingProxies.length > 0
-                    ? cdnViewerConfig.workingProxies[newId % cdnViewerConfig.workingProxies.length]
+                const proxy = puppeteerViewerConfig.workingProxies.length > 0
+                    ? puppeteerViewerConfig.workingProxies[newId % puppeteerViewerConfig.workingProxies.length]
                     : null;
                 
-                await createCdnStreamViewer(
-                    cdnViewerConfig.targetStreamer,
-                    cdnViewerConfig.hlsUrl,
+                await createPuppeteerViewer(
+                    puppeteerViewerConfig.targetStreamer,
                     proxy,
                     newId,
                     ws
                 );
                 
-                await new Promise(r => setTimeout(r, cdnViewerConfig.connectionDelay));
+                await new Promise(r => setTimeout(r, puppeteerViewerConfig.connectionDelay));
             }
+            
+            isAddingBrowsers = false;
         }
         
-        ws.send(JSON.stringify({
-            type: 'bot_log',
-            message: `✅ [CDN Viewer] Aktif: ${activeCdnViewers.size}/${targetCount}`
-        }));
+        // Her 30 saniyede bir durum logu
+        if (now % 30000 < 5000) {
+            ws.send(JSON.stringify({
+                type: 'bot_log',
+                message: `✅ [Puppeteer] Aktif: ${activePuppeteerViewers.size}/${targetCount}`
+            }));
+        }
         
-    }, cdnViewerConfig.rotationInterval);
+    }, puppeteerViewerConfig.rotationInterval);
 }
 
-// CDN Stream Viewer Bot'u durdur
-async function stopCdnViewerBot(ws) {
-    cdnViewerConfig.enabled = false;
+// Puppeteer Multi-Browser Viewer Bot'u durdur
+async function stopPuppeteerViewerBot(ws) {
+    puppeteerViewerConfig.enabled = false;
     
-    if (cdnViewerInterval) {
-        clearInterval(cdnViewerInterval);
-        cdnViewerInterval = null;
+    if (puppeteerViewerInterval) {
+        clearInterval(puppeteerViewerInterval);
+        puppeteerViewerInterval = null;
     }
     
     ws.send(JSON.stringify({
         type: 'bot_log',
-        message: `🛑 [CDN STREAM BOT] ${activeCdnViewers.size} izleyici kapatılıyor...`
+        message: `🛑 [PUPPETEER BOT] ${activePuppeteerViewers.size} browser kapatılıyor...`
     }));
     
-    // Tüm CDN bağlantılarını kapat
-    activeCdnViewers.forEach((viewer, id) => {
-        if (viewer.heartbeatInterval) clearInterval(viewer.heartbeatInterval);
-        if (viewer.stream) viewer.stream.destroy();
-        if (viewer.response && viewer.response.destroy) viewer.response.destroy();
-    });
+    // Tüm browser'ları kapat
+    for (const [id, viewer] of activePuppeteerViewers) {
+        try {
+            if (viewer.browser) await viewer.browser.close();
+        } catch(e) {}
+    }
     
-    activeCdnViewers.clear();
+    activePuppeteerViewers.clear();
     
     ws.send(JSON.stringify({
         type: 'bot_log',
-        message: `✅ [CDN STREAM BOT] Tüm izleyiciler kapatıldı.`
+        message: `✅ [PUPPETEER BOT] Tüm browser'lar kapatıldı.`
     }));
 }
 
-// CDN Stream Viewer durumunu getir
-function getCdnViewerStatus() {
+// Puppeteer Multi-Browser Viewer durumunu getir
+function getPuppeteerViewerStatus() {
     return {
-        enabled: cdnViewerConfig.enabled,
-        activeViewers: activeCdnViewers.size,
-        targetStreamer: cdnViewerConfig.targetStreamer,
-        viewerCount: cdnViewerConfig.viewerCount,
-        workingProxies: cdnViewerConfig.workingProxies.length
+        enabled: puppeteerViewerConfig.enabled,
+        activeViewers: activePuppeteerViewers.size,
+        targetStreamer: puppeteerViewerConfig.targetStreamer,
+        viewerCount: puppeteerViewerConfig.viewerCount,
+        workingProxies: puppeteerViewerConfig.workingProxies.length
     };
 }
 
@@ -1191,7 +1155,10 @@ async function performRealCoinTransfer(fromAccount, targetStreamer, amount, ws) 
         
         // Mobil cihaz emülasyonu
         await page.setUserAgent(device.userAgent);
-        await page.setViewport({ width: device.width, height: device.height });
+        await page.setViewport({ 
+            width: device.viewport?.width || 375, 
+            height: device.viewport?.height || 812 
+        });
         
         ws.send(JSON.stringify({ 
             type: 'bot_log', 
@@ -1715,9 +1682,11 @@ wss.on('connection', function connection(ws) {
               type: 'chest',
               user: username,
               data: {
-                  coins: chestData?.coins || chestData?.coinCount || "Belirsiz",
+                  coins: chestData?.coins || chestData?.coinCount || chestData?.coin_amount || 0,
                   time: new Date().toLocaleTimeString(),
-                  duration: chestData?.duration || chestData?.time || 180 
+                  duration: chestData?.duration || chestData?.time || chestData?.duration_seconds || 180,
+                  userCount: chestData?.userCount || chestData?.totalUsers || chestData?.recipientCount || 0,
+                  chestType: chestData?.type || 'normal'
               }
           }));
           
@@ -1994,37 +1963,37 @@ wss.on('connection', function connection(ws) {
         ws.send(JSON.stringify({ type: 'mobile_collection_complete', processed: processedCount }));
     }
     
-    // ==================== CDN STREAM VIEWER BOT KOMUTLARI ====================
+    // ==================== PUPPETEER MULTI-BROWSER VIEWER BOT KOMUTLARI ====================
     
-    // CDN Stream Viewer bot'u başlat
+    // Puppeteer Multi-Browser Viewer bot'u başlat
     if (data.action === 'start_viewer_bot') {
         const { targetStreamer, viewerCount, proxies } = data;
         
         if (!targetStreamer) {
             ws.send(JSON.stringify({ 
                 type: 'bot_log', 
-                message: `❌ [CDN STREAM BOT] Hedef yayıncı belirtilmedi!` 
+                message: `❌ [PUPPETEER BOT] Hedef yayıncı belirtilmedi!` 
             }));
             return;
         }
         
         // Manuel proxy listesi varsa ayarla
         if (proxies && Array.isArray(proxies) && proxies.length > 0) {
-            cdnViewerConfig.proxyList = proxies;
+            puppeteerViewerConfig.proxyList = proxies;
         }
         
-        // CDN Stream Viewer Bot'u başlat
-        startCdnViewerBot(targetStreamer, viewerCount || 30, ws);
+        // Puppeteer Multi-Browser Viewer Bot'u başlat
+        startPuppeteerViewerBot(targetStreamer, viewerCount || 5, ws);
     }
     
-    // CDN Viewer bot'u durdur
+    // Puppeteer Viewer bot'u durdur
     if (data.action === 'stop_viewer_bot') {
-        stopCdnViewerBot(ws);
+        stopPuppeteerViewerBot(ws);
     }
     
-    // CDN Viewer bot durumunu sorgula
+    // Puppeteer Viewer bot durumunu sorgula
     if (data.action === 'get_viewer_status') {
-        const status = getCdnViewerStatus();
+        const status = getPuppeteerViewerStatus();
         ws.send(JSON.stringify({ 
             type: 'viewer_status', 
             status: status

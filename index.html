@@ -21,6 +21,9 @@
     <!-- HTML5 QR Code Scanner -->
     <script src="https://unpkg.com/html5-qrcode"></script>
     
+    <!-- QRCode.js for generating QR codes -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
     <link rel="stylesheet" href="styles.css">
 </head>
 <body class="bg-black text-yellow-50">
@@ -686,38 +689,38 @@ Kullanıcı2: Sesin çok az geliyor."></textarea>
                         </div>
                     </div>
                     
-                    <!-- CDN STREAM VIEWER BOT -->
+                    <!-- PUPPETEER MULTI-BROWSER VIEWER BOT -->
                     <div class="border-t border-white/5 pt-4 mt-4">
                         <h4 class="text-sm font-semibold text-yellow-100 mb-3 flex items-center">
-                            <i data-lucide="video" class="w-4 h-4 mr-2 text-blue-400"></i> 
-                            CDN Stream Viewer
+                            <i data-lucide="chrome" class="w-4 h-4 mr-2 text-purple-400"></i> 
+                            Multi-Browser Viewer
                             <span id="viewerBotBadge" class="ml-2 px-2 py-0.5 rounded text-[10px] bg-gray-500/20 text-gray-400 border border-gray-500/30">PASİF</span>
                         </h4>
-                        <div class="bg-blue-500/10 border border-blue-500/30 rounded-lg p-2 mb-3">
-                            <p class="text-[10px] text-blue-200">
-                                📡 <strong>CDN YAKLAŞIMI:</strong> TikTok'un video stream'ine direkt HTTP bağlantı. HTTP 200 OK = İzleyici sayılır. Çok daha hafif ve etkili!
+                        <div class="bg-purple-500/10 border border-purple-500/30 rounded-lg p-2 mb-3">
+                            <p class="text-[10px] text-purple-200">
+                                �️ <strong>GERÇEK CHROME:</strong> Her izleyici için ayrı Chrome browser. ~50MB RAM/browser. TikTok sadece gerçek hesapları sayar!
                             </p>
                         </div>
                         
                         <div class="space-y-2">
-                            <input type="text" id="viewerBotTarget" placeholder="Hedef yayıncı (örn: osman20.40)" class="w-full bg-black/50 border border-blue-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-blue-400 outline-none text-sm">
+                            <input type="text" id="viewerBotTarget" placeholder="Hedef yayıncı (örn: osman20.40)" class="w-full bg-black/50 border border-purple-500/30 rounded-xl px-3 py-2 text-yellow-100 focus:border-purple-400 outline-none text-sm">
                             
                             <div class="flex gap-2">
-                                <select id="viewerBotCount" class="flex-1 bg-black/50 border border-blue-500/30 rounded-xl px-3 py-2 text-yellow-100 text-xs outline-none focus:border-blue-400">
-                                    <option value="5">� 5 İzleyici (Test)</option>
-                                    <option value="10" selected>� 10 İzleyici (Önerilen)</option>
-                                    <option value="20">� 20 İzleyici (Max)</option>
+                                <select id="viewerBotCount" class="flex-1 bg-black/50 border border-purple-500/30 rounded-xl px-3 py-2 text-yellow-100 text-xs outline-none focus:border-purple-400">
+                                    <option value="1">🟣 1 Browser (Test)</option>
+                                    <option value="3" selected>🟣 3 Browser (Önerilen)</option>
+                                    <option value="5">🟣 5 Browser (Max - ~250MB RAM)</option>
                                 </select>
                             </div>
                             
                             <div class="grid grid-cols-2 gap-2">
-                                <div class="bg-gradient-to-r from-blue-500/10 to-cyan-500/10 rounded-xl p-2 border border-blue-500/30">
+                                <div class="bg-gradient-to-r from-purple-500/10 to-pink-500/10 rounded-xl p-2 border border-purple-500/30">
                                     <div class="flex items-center justify-between">
                                         <div class="flex items-center gap-1">
-                                            <i data-lucide="users" class="w-3 h-3 text-blue-400"></i>
-                                            <span class="text-[10px] text-blue-200">Aktif</span>
+                                            <i data-lucide="users" class="w-3 h-3 text-purple-400"></i>
+                                            <span class="text-[10px] text-purple-200">Aktif</span>
                                         </div>
-                                        <span id="activeViewerCount" class="text-lg font-bold text-blue-400">0</span>
+                                        <span id="activeViewerCount" class="text-lg font-bold text-purple-400">0</span>
                                     </div>
                                 </div>
                                 <div class="bg-gradient-to-r from-green-500/10 to-emerald-500/10 rounded-xl p-2 border border-green-500/30">
@@ -732,25 +735,25 @@ Kullanıcı2: Sesin çok az geliyor."></textarea>
                             </div>
                             
                             <div class="text-[9px] text-yellow-50/50 px-1 space-y-1">
-                                <div>💾 RAM: ~<span id="estimatedRam">0</span>MB | 2sn bekleme | 5 max</div>
-                                <div class="text-blue-300">🎯 HTTP 200 OK = İzleyici sayılır</div>
+                                <div>💾 RAM: ~<span id="estimatedRam">0</span>MB | 5sn bekleme | 2 max eşzamanlı</div>
+                                <div class="text-red-300">⚠️ TikTok GERÇEK hesapları izleyici sayar!</div>
                             </div>
                             
                             <div class="flex gap-2">
-                                <button onclick="startViewerBot()" class="flex-1 bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 border border-blue-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
+                                <button onclick="startViewerBot()" class="flex-1 bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 border border-purple-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
                                     <i data-lucide="play" class="w-4 h-4 mr-1"></i> BAŞLAT
                                 </button>
                                 <button onclick="stopViewerBot()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 border border-gray-500/50 px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center">
                                     <i data-lucide="square" class="w-4 h-4 mr-1"></i> Durdur
                                 </button>
-                                <button onclick="getViewerStatus()" class="bg-black/50 hover:bg-black/70 border border-blue-500/30 text-blue-400 px-3 py-2 rounded-xl text-xs font-bold transition-all">
+                                <button onclick="getViewerStatus()" class="bg-black/50 hover:bg-black/70 border border-purple-500/30 text-purple-400 px-3 py-2 rounded-xl text-xs font-bold transition-all">
                                     <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                                 </button>
                             </div>
                             
                             <div class="flex items-center gap-2 px-2 py-1 bg-black/30 rounded-lg">
-                                <i data-lucide="zap" class="w-3 h-3 text-yellow-400"></i>
-                                <span class="text-[9px] text-yellow-50/70">CDN Stream: HLS/M3U8 bağlantısı</span>
+                                <i data-lucide="alert-triangle" class="w-3 h-3 text-yellow-400"></i>
+                                <span class="text-[9px] text-yellow-50/70">Gerçek Chrome browserlar - Kaynak tüketir!</span>
                             </div>
                         </div>
                     </div>

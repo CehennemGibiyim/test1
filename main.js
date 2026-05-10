@@ -433,6 +433,31 @@ function formatTimeRemaining(seconds) {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
 }
 
+// QR Code cache
+const chestQRCodes = new Map();
+
+function generateChestQRCode(chestId, username) {
+    const tiktokUrl = `https://www.tiktok.com/@${username}/live`;
+    const tempDiv = document.createElement('div');
+    tempDiv.id = `qr-${chestId}`;
+    document.body.appendChild(tempDiv);
+    
+    new QRCode(tempDiv, {
+        text: tiktokUrl,
+        width: 100,
+        height: 100,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+    });
+    
+    setTimeout(() => {
+        const img = tempDiv.querySelector('img');
+        if (img) chestQRCodes.set(chestId, img.src);
+        document.body.removeChild(tempDiv);
+    }, 100);
+}
+
 function handleNewChest(data) {
     console.log(`[CHEST EVENT] Yeni sandık: @${data.user}, Jeton: ${data.data?.coins || 'bilinmiyor'}`, data);
     
@@ -440,20 +465,73 @@ function handleNewChest(data) {
     totalChestsFoundSpan.innerText = chestsTotalCounter;
     
     const chestId = 'chest_' + Date.now() + Math.floor(Math.random()*1000);
+    const coins = typeof data.data.coins === 'number' ? data.data.coins : parseInt(data.data.coins) || 0;
+    const duration = data.data.duration || 180;
+    const userCount = data.data.userCount || data.data.totalUsers || 0;
+    
     chestsData.push({
         id: chestId,
         user: data.user,
-        coins: typeof data.data.coins === 'number' ? data.data.coins : parseInt(data.data.coins) || 0,
-        duration: data.data.duration,
+        coins: coins,
+        duration: duration,
         dropTime: Date.now(),
-        timeStr: data.data.time,
-        graceStartTime: null 
+        timeStr: data.data.time || new Date().toLocaleTimeString(),
+        graceStartTime: null,
+        userCount: userCount
     });
     
-    // Bot loguna da yaz
-    appendBotLog(`🎁 [@${data.user}] Ödül çantası: ${data.data?.coins || '?'} jeton`);
+    // QR kod oluştur
+    generateChestQRCode(chestId, data.user);
+    
+    // Log
+    appendBotLog(`🎁 [@${data.user}] Sandık: ${coins} jeton, ${userCount} kişi`);
     
     renderChests();
+}
+
+// Geri sayım timer'ı
+setInterval(() => {
+    const now = Date.now();
+    const toRemove = [];
+    
+    chestsData.forEach(chest => {
+        const elapsed = (now - chest.dropTime) / 1000;
+        const remaining = chest.duration - elapsed;
+        
+        // Süresi dolanları işaretle
+        if (remaining <= 0 && !chest.graceStartTime) {
+            chest.graceStartTime = now;
+        }
+        
+        // Grace period (3 dakika) sonrası sil
+        if (chest.graceStartTime && (now - chest.graceStartTime) > 180000) {
+            toRemove.push(chest.id);
+        }
+    });
+    
+    // Silinenleri kaldır
+    toRemove.forEach(id => {
+        chestsData = chestsData.filter(c => c.id !== id);
+        chestQRCodes.delete(id);
+    });
+    
+    if (toRemove.length > 0) renderChests();
+    
+    // Geri sayımı güncelle
+    updateChestCountdowns();
+}, 1000);
+
+function updateChestCountdowns() {
+    const now = Date.now();
+    chestsData.forEach(chest => {
+        const elapsed = (now - chest.dropTime) / 1000;
+        const remaining = Math.max(0, chest.duration - elapsed);
+        
+        const countdownEl = document.getElementById(`countdown-${chest.id}`);
+        if (countdownEl) {
+            countdownEl.textContent = formatTimeRemaining(remaining);
+        }
+    });
 }
 
 window.removeChestFromUI = function(id) {
@@ -513,21 +591,27 @@ function renderChests() {
         const div = document.createElement('div');
         div.className = `chest-anim bg-black/60 border ${containerBorder} rounded-2xl p-4 relative overflow-hidden transition-all`;
         
+        const qrCodeData = chestQRCodes.get(chest.id);
+        
         div.innerHTML = `
-            <div class="flex items-center justify-between mb-3 relative z-10">
+            <div class="flex items-start justify-between mb-3 relative z-10">
                 <div class="flex items-center space-x-3">
                     <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-amber-600 flex items-center justify-center shadow-[0_0_10px_rgba(250,204,21,0.3)]">
                         <i data-lucide="box" class="w-5 h-5 text-black"></i>
                     </div>
                     <div>
                         <h4 class="font-bold text-white text-lg">@${chest.user}</h4>
-                        <p class="text-xs text-yellow-50/50">Düşme Zamanı: ${chest.timeStr}</p>
+                        <p class="text-xs text-yellow-50/50">${chest.timeStr}</p>
+                        ${chest.userCount > 0 ? `<p class="text-xs text-blue-400/80"><i data-lucide="users" class="w-3 h-3 inline mr-1"></i>${chest.userCount} kişiye paylaşıldı</p>` : ''}
                     </div>
                 </div>
-                ${statusBadge}
+                <div class="flex flex-col items-end">
+                    ${statusBadge}
+                    <span id="countdown-${chest.id}" class="text-xs text-yellow-400/70 mt-1 font-mono">${formatTimeRemaining(remaining)}</span>
+                </div>
             </div>
             
-            <div class="flex items-center justify-between bg-black/40 rounded-xl p-3 border border-white/5 relative z-10">
+            <div class="flex items-center justify-between bg-black/40 rounded-xl p-3 border border-white/5 relative z-10 mb-3">
                 <div class="flex items-center">
                     <i data-lucide="coins" class="w-5 h-5 text-yellow-400 mr-2"></i>
                     <span class="font-black text-xl text-yellow-400">${chest.coins > 0 ? chest.coins + ' Jeton' : 'Bilinmiyor'}</span>
@@ -543,6 +627,23 @@ function renderChests() {
                     ` : ''}
                 </div>
             </div>
+            
+            <!-- QR Kod Bölümü -->
+            ${qrCodeData ? `
+            <div class="flex items-center justify-between bg-black/30 rounded-xl p-3 border border-white/5 relative z-10">
+                <div class="flex items-center space-x-3">
+                    <img src="${qrCodeData}" alt="QR Code" class="w-16 h-16 rounded-lg bg-white p-1">
+                    <div class="text-xs text-gray-400">
+                        <p><i data-lucide="smartphone" class="w-3 h-3 inline mr-1"></i>Telefonda okut</p>
+                        <p class="text-[10px] mt-1">Hızlı erişim için</p>
+                    </div>
+                </div>
+                <button onclick="window.open('https://www.tiktok.com/@${chest.user}/live', '_blank')" class="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white px-4 py-2 rounded-lg font-bold text-sm transition-all shadow-lg flex items-center">
+                    <i data-lucide="gift" class="w-4 h-4 mr-2"></i>Jeton Al
+                </button>
+            </div>
+            ` : ''}
+            
             <div class="absolute bottom-0 left-0 h-1 bg-gradient-to-r from-yellow-400 to-amber-600 transition-all duration-1000 ease-linear" style="width: ${progressPct}%"></div>
         `;
         chestsListContainer.appendChild(div);
@@ -2170,7 +2271,7 @@ function checkAutoTransfer(accountUsername, currentBalance) {
     }
 }
 
-// ==================== CDN STREAM VIEWER BOT FONKSIYONLARI ====================
+// ==================== PUPPETEER MULTI-BROWSER VIEWER BOT FONKSIYONLARI ====================
 
 window.startViewerBot = function() {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -2184,11 +2285,11 @@ window.startViewerBot = function() {
         return;
     }
     
-    const viewerCount = parseInt(document.getElementById('viewerBotCount').value) || 10;
+    const viewerCount = parseInt(document.getElementById('viewerBotCount').value) || 3;
     
-    // Uyarı: 20+ izleyici için onay iste
-    if (viewerCount > 20) {
-        if (!confirm(`${viewerCount} izleyici çok fazla olabilir. 20 veya daha az önerilir. Devam etmek istiyor musunuz?`)) {
+    // Uyarı: 5+ browser için onay iste
+    if (viewerCount > 5) {
+        if (!confirm(`${viewerCount} browser çok fazla RAM kullanır (~${viewerCount * 50}MB). Devam etmek istiyor musunuz?`)) {
             return;
         }
     }
@@ -2196,14 +2297,15 @@ window.startViewerBot = function() {
     document.getElementById('viewerBotBadge').textContent = 'BAŞLATILIYOR...';
     document.getElementById('viewerBotBadge').className = 'ml-2 px-2 py-0.5 rounded text-[10px] bg-yellow-500/20 text-yellow-400 border border-yellow-500/30';
     
-    // CDN Stream: ~2MB/viewer (HTTP stream daha hafif)
-    const estimatedRam = viewerCount * 2;
+    // Puppeteer: ~50MB/browser (gerçek Chrome)
+    const estimatedRam = viewerCount * 50;
     document.getElementById('estimatedRam').textContent = estimatedRam;
     
-    appendBotLog(`🚀 [CDN Stream Bot] ${viewerCount} izleyici başlatılıyor...`);
-    appendBotLog(`📡 CDN Stream bağlantısı: HTTP 200 OK = İzleyici`);
-    appendBotLog(`💾 Tahmini RAM: ${estimatedRam}MB (~2MB/izleyici)`);
+    appendBotLog(`🚀 [Puppeteer Bot] ${viewerCount} gerçek Chrome browser başlatılıyor...`);
+    appendBotLog(`⚠️ Her browser ~50MB RAM kullanır!`);
+    appendBotLog(`💾 Tahmini RAM: ${estimatedRam}MB (~50MB/browser)`);
     appendBotLog(`🌐 Proxy'ler otomatik çekilecek...`);
+    appendBotLog(`⚠️ NOT: Bu gerçek browser'lar izleyici sayısına etki etmeyebilir!`);
     
     ws.send(JSON.stringify({
         action: 'start_viewer_bot',
@@ -2218,7 +2320,7 @@ window.stopViewerBot = function() {
     document.getElementById('viewerBotBadge').textContent = 'DURDURULUYOR...';
     document.getElementById('viewerBotBadge').className = 'ml-2 px-2 py-0.5 rounded text-[10px] bg-gray-500/20 text-gray-400 border border-gray-500/30';
     
-    appendBotLog(`🛑 [CDN Stream Bot] Durduruluyor...`);
+    appendBotLog(`🛑 [Puppeteer Bot] Durduruluyor...`);
     ws.send(JSON.stringify({ action: 'stop_viewer_bot' }));
 };
 
@@ -2235,14 +2337,14 @@ function updateViewerStatusUI(status) {
     if (activeCount) activeCount.textContent = status.activeViewers || 0;
     if (proxyCount) proxyCount.textContent = status.workingProxies || 0;
     
-    // CDN Stream: ~2MB/viewer (HTTP stream daha hafif)
-    const estimatedRam = (status.activeViewers || 0) * 2;
+    // Puppeteer: ~50MB/browser (gerçek Chrome)
+    const estimatedRam = (status.activeViewers || 0) * 50;
     document.getElementById('estimatedRam').textContent = estimatedRam;
     
     if (badge) {
         if (status.enabled && status.activeViewers > 0) {
             badge.textContent = `AKTİF (${status.activeViewers})`;
-            badge.className = 'ml-2 px-2 py-0.5 rounded text-[10px] bg-blue-500/20 text-blue-400 border border-blue-500/30';
+            badge.className = 'ml-2 px-2 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-400 border border-purple-500/30';
         } else if (status.enabled) {
             badge.textContent = 'BAŞLATILIYOR...';
             badge.className = 'ml-2 px-2 py-0.5 rounded text-[10px] bg-yellow-500/20 text-yellow-400 border border-yellow-500/30';
